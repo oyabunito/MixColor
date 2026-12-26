@@ -1,0 +1,47 @@
+name: Murmure
+
+on:
+  push:
+    paths: ["murmure/**", ".github/workflows/murmure.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: murmure
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests unitaires
+        run: swift test
+      - name: Compiler l'appli
+        run: |
+          ./build.sh
+          codesign --verify --deep --strict dist/Murmure.app
+      - name: Transcrire une vraie phrase en français
+        env:
+          MURMURE_CPU: "1" # pas de vrai GPU sur les machines de CI
+        run: |
+          say -v '?' | grep fr_FR
+          say -v Thomas -o test.aiff "Bonjour, je voudrais réserver une table pour demain soir à Marseille."
+          for model in small-q5_1 large-v3-turbo-q5_0; do
+            text="$(time dist/Murmure.app/Contents/MacOS/Murmure --transcribe test.aiff $model 2>log.txt)" || { cat log.txt; exit 1; }
+            echo "RESULTAT $model : $text"
+            grep -qi "réserver une table pour demain soir à Marseille" <<<"$text"
+          done
+      - name: Lancer l'appli
+        run: |
+          open dist/Murmure.app
+          sleep 15
+          pgrep -x Murmure
+          screencapture -x ecran.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecran
+          path: murmure/ecran.png
+          if-no-files-found: ignore
