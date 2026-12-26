@@ -44,6 +44,22 @@ final class HotkeyMachineTests: XCTestCase {
         XCTAssertEqual(m.handle(.release, at: 9.1), .none)
     }
 
+    func testSingleTapTogglesWithCombination() {
+        var m = HotkeyMachine(tapLocks: true)
+        XCTAssertEqual(m.handle(.press, at: 0), .start)
+        XCTAssertEqual(m.handle(.release, at: 0.2), .lock)
+        XCTAssertEqual(m.handle(.otherKey, at: 3), .none)
+        XCTAssertEqual(m.handle(.press, at: 9), .finish)
+        XCTAssertEqual(m.handle(.release, at: 9.1), .none)
+        // Maintenue, la combinaison se termine au relâchement.
+        XCTAssertEqual(m.handle(.press, at: 20), .start)
+        XCTAssertEqual(m.handle(.release, at: 22), .finish)
+        // ⌃⌘F reste un raccourci normal.
+        XCTAssertEqual(m.handle(.press, at: 30), .start)
+        XCTAssertEqual(m.handle(.otherKey, at: 30.1), .cancel)
+        XCTAssertEqual(m.handle(.release, at: 30.2), .none)
+    }
+
     func testCancellations() {
         var m = HotkeyMachine()
         _ = m.handle(.press, at: 0)

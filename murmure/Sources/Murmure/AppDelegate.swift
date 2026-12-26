@@ -20,8 +20,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pendingTranscriptions = 0
     private var recordingLimit: DispatchWorkItem?
     private var hasAccessibility = false
-    /// Gardé en mémoire seulement, effacé à la fermeture.
-    private var history: [String] = []
 
     // MARK: Cycle de vie
 
@@ -55,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             hasAccessibility = trusted
             if trusted {
                 hotkeys.start()
-                overlay.show(.message("Murmure est prêt : maintiens \(Settings.hotkey.title) et parle"))
+                overlay.show(.message("Murmure est prêt : \(Settings.hotkey.title) pour dicter"))
             } else {
                 hotkeys.stop()
                 cancelRecording()
@@ -126,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             overlay.show(.message(modelStatus ?? "Modèle en préparation…"))
             return
         }
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+        guard recorder.isSimulated || AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             overlay.show(.message("Autorise le micro dans Réglages Système"))
             return
         }
@@ -177,8 +175,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .success(""):
             if showsOverlay { overlay.show(.message("Rien entendu")) }
         case .success(let text):
-            history.insert(text, at: 0)
-            history = Array(history.prefix(10))
             // L'espace final permet d'enchaîner les dictées.
             Paster.paste(text + " ")
             if showsOverlay { overlay.hide() }
@@ -212,21 +208,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let ready = "Maintiens \(Settings.hotkey.title) pour dicter (double appui : mains libres)"
-        menu.addItem(withTitle: modelStatus ?? ready, action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: modelStatus ?? Settings.hotkey.hint, action: nil, keyEquivalent: "")
         if case .failed = modelState { add("Réessayer", #selector(retryModel), to: menu) }
         if !hasAccessibility {
             add("⚠️ Autoriser l'accessibilité…", #selector(openAccessibility), to: menu)
         }
         if AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
             add("⚠️ Autoriser le micro…", #selector(openMicrophone), to: menu)
-        }
-        menu.addItem(.separator())
-
-        let recent = submenu("Dernières dictées (clic pour copier)", in: menu)
-        if history.isEmpty { recent.addItem(withTitle: "Aucune", action: nil, keyEquivalent: "") }
-        for text in history {
-            add(text.count > 60 ? text.prefix(60) + "…" : text, #selector(copyHistory), to: recent, value: text)
         }
         menu.addItem(.separator())
 
@@ -275,15 +263,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
 
-    @objc private func copyHistory(_ item: NSMenuItem) {
-        if let text = item.representedObject as? String { Paster.copy(text) }
-    }
-
     @objc private func pickHotkey(_ item: NSMenuItem) {
         guard let key = (item.representedObject as? String).flatMap(HotkeyChoice.init) else { return }
         cancelRecording()
-        hotkeys.reset()
         Settings.hotkey = key
+        hotkeys.reset()
     }
 
     @objc private func pickLanguage(_ item: NSMenuItem) {

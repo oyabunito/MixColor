@@ -2,7 +2,14 @@ import AppKit
 
 enum Paster {
     /// Colle le texte dans l'appli active, puis restaure le presse-papiers.
-    static func paste(_ text: String) {
+    /// Attend que les touches du raccourci soient relâchées, sinon ⌘V deviendrait ⌃⌘V.
+    static func paste(_ text: String, attempts: Int = 60) {
+        let held = CGEventSource.flagsState(.combinedSessionState)
+            .intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift])
+        if !held.isEmpty, attempts > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { paste(text, attempts: attempts - 1) }
+            return
+        }
         let board = NSPasteboard.general
         let saved = (board.pasteboardItems ?? []).map { item -> NSPasteboardItem in
             let copy = NSPasteboardItem()
@@ -29,14 +36,9 @@ enum Paster {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             // Si l'utilisateur a copié autre chose entre-temps, on n'y touche pas.
-            guard board.changeCount == ours, !saved.isEmpty else { return }
+            guard board.changeCount == ours else { return }
             board.clearContents()
             board.writeObjects(saved)
         }
-    }
-
-    static func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
     }
 }

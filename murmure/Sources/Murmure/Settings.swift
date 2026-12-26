@@ -1,29 +1,45 @@
-import Foundation
+import AppKit
 
 enum HotkeyChoice: String, CaseIterable {
-    case rightCommand, rightOption, fn
+    case controlCommand, rightCommand, rightOption, fn
 
     var title: String {
         switch self {
+        case .controlCommand: return "Ctrl + Windows (⌃⌘)"
         case .rightCommand: return "⌘ droite"
-        case .rightOption: return "⌥ droite"
+        case .rightOption: return "Alt Gr (⌥ droite)"
         case .fn: return "fn / 🌐"
         }
     }
-    var keyCode: UInt16 {
+
+    var isCombination: Bool { self == .controlCommand }
+
+    var hint: String {
+        isCombination
+            ? "\(title) : maintenir, ou appui bref pour allumer / éteindre"
+            : "\(title) : maintenir, ou double appui pour les mains libres"
+    }
+
+    /// Bits propres à chaque touche (distinguent la droite de la gauche).
+    func isDown(_ flags: NSEvent.ModifierFlags) -> Bool {
         switch self {
-        case .rightCommand: return 54
-        case .rightOption: return 61
-        case .fn: return 63
+        case .controlCommand: return flags.contains([.control, .command])
+        case .rightCommand: return flags.rawValue & 0x10 != 0
+        case .rightOption: return flags.rawValue & 0x40 != 0
+        case .fn: return flags.contains(.function)
         }
     }
-    /// Bit propre à la touche (distingue la droite de la gauche).
-    var flagMask: UInt {
+
+    /// Une autre touche de modification est enfoncée : c'est un raccourci, pas une dictée.
+    func hasExtraModifier(_ flags: NSEvent.ModifierFlags) -> Bool {
+        let own: NSEvent.ModifierFlags
         switch self {
-        case .rightCommand: return 0x10
-        case .rightOption: return 0x40
-        case .fn: return 0x800000
+        case .controlCommand: own = [.control, .command]
+        case .rightCommand: own = .command
+        case .rightOption: own = .option
+        case .fn: own = []
         }
+        return !flags.intersection([.control, .command, .option, .shift]).subtracting(own).isEmpty
     }
 }
 
@@ -31,7 +47,7 @@ enum Settings {
     private static let defaults = UserDefaults.standard
 
     static var hotkey: HotkeyChoice {
-        get { defaults.string(forKey: "hotkey").flatMap(HotkeyChoice.init) ?? .rightCommand }
+        get { defaults.string(forKey: "hotkey").flatMap(HotkeyChoice.init) ?? .controlCommand }
         set { defaults.set(newValue.rawValue, forKey: "hotkey") }
     }
     static var model: WhisperModel {

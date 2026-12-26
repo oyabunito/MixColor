@@ -1,16 +1,9 @@
 import AppKit
-import AVFoundation
 
 /// `Murmure --transcribe fichier.wav [modèle]` : transcrit un fichier et quitte.
 /// Sert aux tests automatiques, avec le même moteur que l'appli.
 func transcribeFile(_ path: String, modelID: String?) throws -> String {
-    let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
-          let converter = WhisperAudioConverter(from: file.processingFormat) else {
-        throw MurmureError("Fichier audio illisible.")
-    }
-    try file.read(into: buffer)
-
+    let samples = try WhisperAudioConverter.samples(ofFile: path)
     let model = WhisperModel.find(modelID) ?? .recommended
     func wait<T>(_ body: (@escaping (Result<T, Error>) -> Void) -> Void) throws -> T {
         let done = DispatchSemaphore(value: 0)
@@ -26,7 +19,7 @@ func transcribeFile(_ path: String, modelID: String?) throws -> String {
     defer { transcriber.unload() }
     try wait { transcriber.load(model, completion: $0) }
     let options = Transcriber.Options(language: "fr", vocabulary: "", removeFillers: true)
-    return try wait { transcriber.transcribe(converter.convert(buffer), options: options, completion: $0) }
+    return try wait { transcriber.transcribe(samples, options: options, completion: $0) }
 }
 
 let arguments = CommandLine.arguments

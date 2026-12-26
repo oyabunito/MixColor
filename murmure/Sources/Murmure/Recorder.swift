@@ -12,6 +12,17 @@ final class WhisperAudioConverter {
         self.converter = converter
     }
 
+    static func samples(ofFile path: String) throws -> [Float] {
+        let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
+                                            frameCapacity: AVAudioFrameCount(file.length)),
+              let converter = WhisperAudioConverter(from: file.processingFormat) else {
+            throw MurmureError("Fichier audio illisible.")
+        }
+        try file.read(into: buffer)
+        return converter.convert(buffer)
+    }
+
     func convert(_ buffer: AVAudioPCMBuffer) -> [Float] {
         let ratio = Self.format.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 1024
@@ -36,6 +47,12 @@ final class Recorder {
     /// Niveau sonore, appelé sur un fil audio.
     var onLevel: ((Float) -> Void)?
 
+    /// Tests automatiques : remplace le micro par un fichier (MURMURE_TEST_AUDIO).
+    private let testSamples = ProcessInfo.processInfo.environment["MURMURE_TEST_AUDIO"].flatMap {
+        try? WhisperAudioConverter.samples(ofFile: $0)
+    }
+    var isSimulated: Bool { testSamples != nil }
+
     private var engine: AVAudioEngine?
     private var observer: NSObjectProtocol?
     private let lock = NSLock()
@@ -44,11 +61,13 @@ final class Recorder {
     func start() throws {
         teardown()
         lock.withLock { samples = [] }
+        if testSamples != nil { return }
         try startEngine()
     }
 
     func stop() -> [Float] {
         teardown()
+        if let testSamples { return testSamples }
         return lock.withLock {
             defer { samples = [] }
             return samples

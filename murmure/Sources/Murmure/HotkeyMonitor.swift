@@ -5,7 +5,7 @@ import MurmureCore
 final class HotkeyMonitor {
     var onAction: ((HotkeyMachine.Action) -> Void)?
 
-    private var machine = HotkeyMachine()
+    private var machine = HotkeyMachine(tapLocks: Settings.hotkey.isCombination)
     private var monitors: [Any] = []
     private var isDown = false
     private var tapTimer: DispatchWorkItem?
@@ -32,19 +32,24 @@ final class HotkeyMonitor {
 
     func reset() {
         tapTimer?.cancel()
-        machine.reset()
+        machine = HotkeyMachine(tapLocks: Settings.hotkey.isCombination)
         isDown = false
     }
 
     private func receive(_ event: NSEvent) {
-        let hotkey = Settings.hotkey
         if event.type == .keyDown {
+            // Les flèches et F1-F12 portent le drapeau fn, mais seul flagsChanged change l'état.
             send(event.keyCode == 53 ? .escape : .otherKey)
-        } else if event.keyCode == hotkey.keyCode {
-            let down = event.modifierFlags.rawValue & hotkey.flagMask != 0
-            guard down != isDown else { return }
+            return
+        }
+        let hotkey = Settings.hotkey
+        let extra = hotkey.hasExtraModifier(event.modifierFlags)
+        let down = hotkey.isDown(event.modifierFlags)
+        if down != isDown {
             isDown = down
-            send(down ? .press : .release)
+            if !down { send(.release) } else if !extra { send(.press) }
+        } else if down, extra {
+            send(.otherKey)
         }
     }
 

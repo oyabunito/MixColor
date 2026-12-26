@@ -4,7 +4,8 @@ Dictée vocale pour Mac, gratuite et sans limite. Tu maintiens une touche, tu
 parles, le texte s'écrit là où se trouve ton curseur, dans n'importe quelle appli.
 
 La transcription est faite sur le Mac par [Whisper](https://github.com/ggml-org/whisper.cpp).
-La voix n'est jamais envoyée ni enregistrée ; Internet ne sert qu'à l'installation
+Le micro n'est ouvert que pendant la dictée. Ni la voix ni le texte ne sont conservés :
+l'audio reste en mémoire vive le temps d'être transcrit, sans historique. Internet ne sert qu'à l'installation
 et au téléchargement du modèle, au premier lancement (574 Mo sur puce Apple).
 
 ## Installer
@@ -26,13 +27,15 @@ L'accessibilité est à redonner après chaque réinstallation.
 
 | Geste | Effet |
 | --- | --- |
-| Maintenir ⌘ droite, parler, relâcher | Écrit le texte |
-| Double appui sur ⌘ droite | Mains libres, jusqu'au prochain appui (10 min max) |
+| Maintenir Ctrl + Windows, parler, relâcher | Écrit le texte |
+| Appui bref sur Ctrl + Windows | Allume la dictée ; un autre appui bref l'éteint et écrit le texte (10 min max) |
 | Échap | Annule |
 
-L'icône dans la barre des menus donne accès au reste : touche (⌘ droite, ⌥ droite,
-fn), langue, modèle, vocabulaire personnel, suppression des « euh », lancement
-automatique et dix dernières dictées.
+Sur un clavier Mac, Ctrl + Windows correspond à ⌃⌘.
+
+L'icône dans la barre des menus donne accès au reste : touche (Ctrl + Windows,
+⌘ droite, Alt Gr, fn), langue, modèle, vocabulaire personnel, suppression des « euh » et
+lancement automatique.
 
 Avec la touche fn, règle d'abord Réglages Système > Clavier > « Appuyer sur la
 touche 🌐 pour » sur « Ne rien faire ».
