@@ -1,9 +1,11 @@
 // Simule un appui sur Ctrl + Windows (⌃⌘). Argument : durée en secondes.
-import CoreGraphics
+import ApplicationServices
 import Foundation
 
 let duration = Double(CommandLine.arguments[1])!
 let control: CGEventFlags = [.maskControl], both: CGEventFlags = [.maskControl, .maskCommand]
+print("accessibilité :", AXIsProcessTrusted())
+
 func send(_ key: CGKeyCode, _ flags: CGEventFlags, down: Bool) {
     let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: key, keyDown: down)!
     event.type = .flagsChanged

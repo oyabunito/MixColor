@@ -33,38 +33,31 @@ jobs:
             echo "RESULTAT $model : $text"
             grep -qi "réserver une table pour demain soir à Marseille" <<<"$text"
           done
-      - name: Dicter dans TextEdit avec le raccourci
+      - name: Dicter dans une autre appli avec le raccourci
         env:
           MURMURE_CPU: "1"
         run: |
           swiftc Tests/e2e/hotkey.swift -o hotkey
-          defaults write com.apple.TextEdit NSShowAppCentricOpenPanelInsteadOfUntitledFile -bool false
+          swiftc Tests/e2e/champ.swift -o champ
           MURMURE_TEST_AUDIO="$PWD/test.aiff" dist/Murmure.app/Contents/MacOS/Murmure 2>app.log &
           sleep 15
-          screencapture -x ecran-1.png || true
-          osascript -e 'tell application "TextEdit"' -e 'activate' -e 'make new document' -e 'end tell'
-          sleep 3
+          ./champ "$PWD/contenu.txt" &
+          sleep 5
           echo "presse-papiers intact" | pbcopy
-          contenu() { osascript -e 'tell application "TextEdit" to get text of document 1'; }
+          contenu() { cat contenu.txt; }
+          lsappinfo info -only name "$(lsappinfo front)"
 
           ./hotkey 1.5   # maintenu
-          sleep 0.3; screencapture -x ecran-2.png || true
           sleep 25
           echo "MAINTENU : $(contenu)"
-          test "$(contenu | grep -oi marseille | wc -l)" -eq 1
+          test "$(contenu | { grep -oi marseille || true; } | wc -l)" -eq 1
 
           ./hotkey 0.1   # allumer
-          sleep 2; screencapture -x ecran-3.png || true
-          test "$(contenu | grep -oi marseille | wc -l)" -eq 1
+          sleep 2
+          test "$(contenu | { grep -oi marseille || true; } | wc -l)" -eq 1
           ./hotkey 0.1   # éteindre
           sleep 25
           echo "INTERRUPTEUR : $(contenu)"
-          test "$(contenu | grep -oi marseille | wc -l)" -eq 2
+          test "$(contenu | { grep -oi marseille || true; } | wc -l)" -eq 2
           test "$(pbpaste)" = "presse-papiers intact"
           pgrep -x Murmure
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ecran
-          path: murmure/ecran-*.png
-          if-no-files-found: ignore
